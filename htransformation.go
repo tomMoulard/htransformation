@@ -59,7 +59,8 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 			return nil, fmt.Errorf("%w: %s", err, rule.Name)
 		}
 
-		if err := handler.Validate(); err != nil {
+		err = handler.Validate()
+		if err != nil {
 			return nil, fmt.Errorf("%w: %s", err, rule.Name)
 		}
 
@@ -78,8 +79,8 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 	}, nil
 }
 
-// Iterate over every header to match the ones specified in the config and
-// return nothing if regexp failed.
+// ServeHTTP iterates over every header to match the ones specified in the config and
+// returns nothing if regexp failed.
 func (u *HeadersTransformation) ServeHTTP(responseWriter http.ResponseWriter, request *http.Request) {
 	for _, handler := range u.reqHandlers {
 		handler.Handle(responseWriter, request)
@@ -110,15 +111,6 @@ func newWrappedResponseWriter(rw http.ResponseWriter, handler func(http.Response
 		handler:    handler,
 		headerSent: false,
 	}
-}
-
-func (wrw *wrappedResponseWriter) handleResponseHeader() {
-	if wrw.headerSent {
-		return
-	}
-
-	wrw.headerSent = true
-	wrw.handler(wrw.rw)
 }
 
 func (wrw *wrappedResponseWriter) Header() http.Header {
@@ -153,4 +145,13 @@ func (wrw *wrappedResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) 
 	}
 
 	return conn, rw, nil
+}
+
+func (wrw *wrappedResponseWriter) handleResponseHeader() {
+	if wrw.headerSent {
+		return
+	}
+
+	wrw.headerSent = true
+	wrw.handler(wrw.rw)
 }

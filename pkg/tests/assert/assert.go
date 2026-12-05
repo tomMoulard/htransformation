@@ -32,7 +32,7 @@ func NoError(t *testing.T, err error) bool {
 	return true
 }
 
-func Equal(t *testing.T, expect, actual interface{}) bool {
+func Equal(t *testing.T, expect, actual any) bool {
 	t.Helper()
 
 	if !reflect.DeepEqual(expect, actual) {
@@ -45,7 +45,7 @@ func Equal(t *testing.T, expect, actual interface{}) bool {
 	return true
 }
 
-func Equalf(t *testing.T, expect, actual interface{}, format string, args ...interface{}) bool {
+func Equalf(t *testing.T, expect, actual any, format string, args ...any) bool {
 	t.Helper()
 
 	if !reflect.DeepEqual(expect, actual) {

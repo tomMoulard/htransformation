@@ -75,7 +75,7 @@ func TestAdd(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			req := httptest.NewRequest(http.MethodGet, "http://example.com/foo", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/foo", nil)
 			header.Add(req, test.header, test.value)
 
 			assert.Equal(t, test.expectedHost, req.Host)
