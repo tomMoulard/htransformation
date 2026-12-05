@@ -114,6 +114,30 @@ func TestValidation(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			// https://github.com/tomMoulard/htransformation/issues/98
+			name: "issue 98: rewrite rule with an empty ValueReplace strips the match",
+			config: &plug.Config{
+				Rules: []types.Rule{
+					{
+						Name:         "Clear Cookie Secure Flag",
+						Header:       "Set-Cookie",
+						Value:        "; ?Secure",
+						ValueReplace: "",
+						Type:         types.RewriteValueRule,
+					},
+					{
+						Name:          "Set Cookie Secure Flag",
+						Header:        "Set-Cookie",
+						Sep:           ";",
+						Values:        []string{"Secure"},
+						Type:          types.Join,
+						SetOnResponse: true,
+					},
+				},
+			},
+			wantErr: false,
+		},
 	}
 
 	for _, test := range testCases {
