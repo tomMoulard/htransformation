@@ -1,6 +1,7 @@
 package htransformation_test
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -525,4 +526,45 @@ func TestSetRealIPFromForwardedFor(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestEmptyRuleError covers issue #107: a rule nested under a "Rule:" key
+// decodes to an empty rule. The error must name the rule and explain the fix.
+func TestEmptyRuleError(t *testing.T) {
+	t.Parallel()
+
+	config := &plug.Config{
+		Rules: []types.Rule{
+			{Name: "ok", Header: "X-Ok", Value: "1", Type: types.Set},
+			{},
+		},
+	}
+
+	_, err := plug.New(t.Context(), nil, config, "test")
+	if !assert.Error(t, err) {
+		return
+	}
+
+	assert.Equal(t, true, errors.Is(err, types.ErrInvalidRuleType))
+	assert.Equal(t,
+		`invalid rule type: rule 1 ("") has no Type: put Name, Header, Type and the other fields directly in each item of Rules, not under a "Rule:" key`,
+		err.Error())
+}
+
+func TestUnknownRuleTypeError(t *testing.T) {
+	t.Parallel()
+
+	config := &plug.Config{
+		Rules: []types.Rule{{Name: "bad", Header: "X-Bad", Type: "Nope"}},
+	}
+
+	_, err := plug.New(t.Context(), nil, config, "test")
+	if !assert.Error(t, err) {
+		return
+	}
+
+	assert.Equal(t, true, errors.Is(err, types.ErrInvalidRuleType))
+	assert.Equal(t,
+		`invalid rule type: rule 0 ("bad") has Type "Nope": use one of Del, Join, Rename, RewriteValueRule, Set`,
+		err.Error())
 }
