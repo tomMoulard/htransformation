@@ -20,6 +20,8 @@ const (
 	Rename RuleType = "Rename"
 	// RewriteValueRule will replace the value of a header with the provided value.
 	RewriteValueRule RuleType = "RewriteValueRule"
+	// Case will change the case of the values of a header.
+	Case RuleType = "Case"
 )
 
 // Rule struct so that we get traefik config.
@@ -42,6 +44,8 @@ var ErrMissingRequiredFields = errors.New("missing required fields")
 var ErrInvalidRuleType = errors.New("invalid rule type")
 
 var ErrInvalidRegexp = errors.New("invalid regexp")
+
+var ErrInvalidValue = errors.New("invalid value")
 
 var ErrNotHTTPHijacker = errors.New("not an http.Hijacker")
 
