@@ -217,16 +217,16 @@ func TestSetOnResponse(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
-		name             string
-		headerName       string
-		headerValue      string
-		rule             types.Rule
-		expectedNewValue string
+		name            string
+		responseHeaders map[string]string
+		rule            types.Rule
+		// wantHeaders maps a response header to its expected value.
+		// An empty value means that the header must be absent.
+		wantHeaders map[string]string
 	}{
 		{
-			name:        "set rule",
-			headerName:  "Header-A",
-			headerValue: "valueA",
+			name:            "set rule",
+			responseHeaders: map[string]string{"Header-A": "valueA"},
 			rule: types.Rule{
 				Name:          "set rule",
 				Header:        "Header-A",
@@ -234,12 +234,11 @@ func TestSetOnResponse(t *testing.T) {
 				Type:          types.Set,
 				SetOnResponse: true,
 			},
-			expectedNewValue: "newValue",
+			wantHeaders: map[string]string{"Header-A": "newValue"},
 		},
 		{
-			name:        "rewrite rule",
-			headerName:  "Header-A",
-			headerValue: "valueAA",
+			name:            "rewrite rule",
+			responseHeaders: map[string]string{"Header-A": "valueAA"},
 			rule: types.Rule{
 				Name:          "rewrite rule",
 				Header:        "Header-A",
@@ -248,12 +247,86 @@ func TestSetOnResponse(t *testing.T) {
 				Type:          types.RewriteValueRule,
 				SetOnResponse: true,
 			},
-			expectedNewValue: "newValue-AA",
+			wantHeaders: map[string]string{"Header-A": "newValue-AA"},
 		},
 		{
-			name:        "case rule",
-			headerName:  "Header-A",
-			headerValue: "MixedCase",
+			name:            "delete rule",
+			responseHeaders: map[string]string{"Header-A": "valueA", "Header-B": "valueB"},
+			rule: types.Rule{
+				Name:          "delete rule",
+				Header:        "Header-A",
+				Type:          types.Delete,
+				SetOnResponse: true,
+			},
+			wantHeaders: map[string]string{"Header-A": "", "Header-B": "valueB"},
+		},
+		{
+			name:            "join rule",
+			responseHeaders: map[string]string{"Header-A": "valueA"},
+			rule: types.Rule{
+				Name:          "join rule",
+				Header:        "Header-A",
+				Values:        []string{"joined", "again"},
+				Sep:           ",",
+				Type:          types.Join,
+				SetOnResponse: true,
+			},
+			wantHeaders: map[string]string{"Header-A": "valueA,joined,again", "Join-Rule": ""},
+		},
+		{
+			name:            "join rule with header prefix",
+			responseHeaders: map[string]string{"Header-A": "valueA", "Header-B": "valueB"},
+			rule: types.Rule{
+				Name:          "join rule with header prefix",
+				Header:        "Header-A",
+				HeaderPrefix:  "^",
+				Values:        []string{"^Header-B"},
+				Sep:           ",",
+				Type:          types.Join,
+				SetOnResponse: true,
+			},
+			wantHeaders: map[string]string{"Header-A": "valueA,valueB", "Header-B": "valueB"},
+		},
+		{
+			name:            "join rule without the response header",
+			responseHeaders: map[string]string{"Header-B": "valueB"},
+			rule: types.Rule{
+				Name:          "join rule without the response header",
+				Header:        "Header-A",
+				Values:        []string{"joined"},
+				Sep:           ",",
+				Type:          types.Join,
+				SetOnResponse: true,
+			},
+			wantHeaders: map[string]string{"Header-A": "", "Header-B": "valueB"},
+		},
+		{
+			name:            "rename rule",
+			responseHeaders: map[string]string{"Header-A": "valueA"},
+			rule: types.Rule{
+				Name:          "rename rule",
+				Header:        "Header-A",
+				Value:         "Header-B",
+				Type:          types.Rename,
+				SetOnResponse: true,
+			},
+			wantHeaders: map[string]string{"Header-A": "", "Header-B": "valueA"},
+		},
+		{
+			name:            "rename rule with a regexp",
+			responseHeaders: map[string]string{"X-Old-A": "valueA", "Header-C": "valueC"},
+			rule: types.Rule{
+				Name:          "rename rule with a regexp",
+				Header:        "^X-Old-.*",
+				Value:         "Header-B",
+				Type:          types.Rename,
+				SetOnResponse: true,
+			},
+			wantHeaders: map[string]string{"X-Old-A": "", "Header-B": "valueA", "Header-C": "valueC"},
+		},
+		{
+			name:            "case rule",
+			responseHeaders: map[string]string{"Header-A": "MixedCase"},
 			rule: types.Rule{
 				Name:          "case rule",
 				Header:        "Header-A",
@@ -261,7 +334,7 @@ func TestSetOnResponse(t *testing.T) {
 				Type:          types.Case,
 				SetOnResponse: true,
 			},
-			expectedNewValue: "mixedcase",
+			wantHeaders: map[string]string{"Header-A": "mixedcase"},
 		},
 	}
 
@@ -273,7 +346,10 @@ func TestSetOnResponse(t *testing.T) {
 			cfg.Rules = []types.Rule{test.rule}
 
 			next := http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
-				rw.Header().Add(test.headerName, test.headerValue)
+				for hName, hVal := range test.responseHeaders {
+					rw.Header().Add(hName, hVal)
+				}
+
 				rw.WriteHeader(http.StatusOK)
 			})
 
@@ -292,7 +368,9 @@ func TestSetOnResponse(t *testing.T) {
 
 			assert.Equal(t, http.StatusOK, statusCode)
 
-			assert.Equal(t, test.expectedNewValue, resp.Header.Get(test.rule.Header))
+			for hName, hVal := range test.wantHeaders {
+				assert.Equal(t, hVal, resp.Header.Get(hName))
+			}
 		})
 	}
 }
