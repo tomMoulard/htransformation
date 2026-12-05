@@ -269,7 +269,7 @@ It needs 2 arguments
 
 - `Header`, the header or regex identifying the headers you want to change
 - `Value`, the regex pattern to match in the header value
-- `ValueReplace`, the replacement value (can use capture groups like `$1`)
+- `ValueReplace`, the replacement value (can use capture groups like `$1`). If it is empty, the rule removes the match.
 
 ```yaml
 # Example RewriteValueRule

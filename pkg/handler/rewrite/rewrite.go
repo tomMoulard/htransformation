@@ -34,9 +34,10 @@ func New(rule types.Rule) (types.Handler, error) {
 	}, nil
 }
 
+// Validate requires a Value pattern. An empty ValueReplace is valid: it removes the match.
 func (r *Rewrite) Validate() error {
-	if r.rule.ValueReplace == "" {
-		return types.ErrMissingRequiredFields
+	if r.rule.Value == "" {
+		return fmt.Errorf("%w: Value", types.ErrMissingRequiredFields)
 	}
 
 	return nil
