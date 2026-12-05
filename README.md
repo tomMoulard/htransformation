@@ -12,6 +12,7 @@ $ docker compose up
 
 To choose a Rule you have to fill the `Type` field with one of the following:
 
+- 'Case'            : to change the case of header values
 - 'Del'             : to Delete a header
 - 'Join'            : to Join values on a header
 - 'Rename'          : to rename a header
@@ -223,6 +224,35 @@ Foo: X-12-Test;X-34-Prod
 # Modified header:
 Foo: Y-Test-12;Y-Prod-34
 ```
+
+### Case
+
+A Case rule will convert the values of the headers identified by a matching regex to lower or upper case.
+
+It needs 2 arguments
+
+- `Header`, the header or regex identifying the headers you want to change
+- `Value`, the case to apply: `lower` or `upper`
+
+```yaml
+# Example Case
+- Rule:
+      Name: 'Header lower case'
+      Header: 'X-Tenant'
+      Value: 'lower'
+      Type: 'Case'
+```
+
+```yaml
+# Old header:
+X-Tenant: ACME-Corp
+
+# Modified header:
+X-Tenant: acme-corp
+```
+
+The rule converts each character on its own, so `ß` stays `ß` in upper case.
+If the `Header` regex matches `Host`, the rule also converts the request host.
 
 ### Careful
 

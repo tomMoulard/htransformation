@@ -90,9 +90,29 @@ func TestValidation(t *testing.T) {
 						Value:  "not-empty",
 						Type:   types.Set,
 					},
+					{
+						Name:   "case rule",
+						Header: "not-empty",
+						Value:  "lower",
+						Type:   types.Case,
+					},
 				},
 			},
 			wantErr: false,
+		},
+		{
+			name: "invalid case rule value",
+			config: &plug.Config{
+				Rules: []types.Rule{
+					{
+						Name:   "case rule",
+						Header: "not-empty",
+						Value:  "not-a-case",
+						Type:   types.Case,
+					},
+				},
+			},
+			wantErr: true,
 		},
 	}
 
@@ -229,6 +249,19 @@ func TestSetOnResponse(t *testing.T) {
 				SetOnResponse: true,
 			},
 			expectedNewValue: "newValue-AA",
+		},
+		{
+			name:        "case rule",
+			headerName:  "Header-A",
+			headerValue: "MixedCase",
+			rule: types.Rule{
+				Name:          "case rule",
+				Header:        "Header-A",
+				Value:         "lower",
+				Type:          types.Case,
+				SetOnResponse: true,
+			},
+			expectedNewValue: "mixedcase",
 		},
 	}
 
