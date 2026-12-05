@@ -42,23 +42,6 @@ func (r *Rewrite) Validate() error {
 	return nil
 }
 
-func (r *Rewrite) replaceHeaderValue(headerValue string) string {
-	return r.ruleValueRegexp.ReplaceAllStringFunc(headerValue, func(match string) string {
-		captures := r.ruleValueRegexp.FindStringSubmatch(match)
-		if len(captures) == 0 || captures[0] == "" {
-			return match
-		}
-
-		replaced := r.rule.ValueReplace
-
-		for j, capture := range captures[1:] {
-			replaced = strings.ReplaceAll(replaced, fmt.Sprintf("$%d", j+1), capture)
-		}
-
-		return replaced
-	})
-}
-
 func (r *Rewrite) Handle(rw http.ResponseWriter, req *http.Request) {
 	headers := req.Header
 	if r.rule.SetOnResponse {
@@ -90,4 +73,21 @@ func (r *Rewrite) Handle(rw http.ResponseWriter, req *http.Request) {
 	}
 
 	req.Header.Set("Host", originalHost)
+}
+
+func (r *Rewrite) replaceHeaderValue(headerValue string) string {
+	return r.ruleValueRegexp.ReplaceAllStringFunc(headerValue, func(match string) string {
+		captures := r.ruleValueRegexp.FindStringSubmatch(match)
+		if len(captures) == 0 || captures[0] == "" {
+			return match
+		}
+
+		replaced := r.rule.ValueReplace
+
+		for j, capture := range captures[1:] {
+			replaced = strings.ReplaceAll(replaced, fmt.Sprintf("$%d", j+1), capture)
+		}
+
+		return replaced
+	})
 }

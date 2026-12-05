@@ -29,17 +29,23 @@ func (j *Join) Handle(rw http.ResponseWriter, req *http.Request) {
 		val = []string{req.Host}
 	} else {
 		var ok bool
-		val, ok = req.Header[j.rule.Header]
 
+		val, ok = req.Header[j.rule.Header]
 		if !ok {
 			return
 		}
 	}
 
-	newHeaderVal := val[0]
+	var builder strings.Builder
+
+	builder.WriteString(val[0])
+
 	for _, value := range j.rule.Values {
-		newHeaderVal += j.rule.Sep + getValue(value, j.rule.HeaderPrefix, req)
+		builder.WriteString(j.rule.Sep)
+		builder.WriteString(getValue(value, j.rule.HeaderPrefix, req))
 	}
+
+	newHeaderVal := builder.String()
 
 	if j.rule.SetOnResponse {
 		rw.Header().Set(j.rule.Name, newHeaderVal)

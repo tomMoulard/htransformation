@@ -56,7 +56,7 @@ func TestDelete(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			req := httptest.NewRequest(http.MethodGet, "http://example.com/foo", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/foo", nil)
 			req.Header.Set("Foo", "Bar")
 
 			header.Delete(req, test.header)
