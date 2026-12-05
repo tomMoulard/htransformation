@@ -50,10 +50,10 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 	reqHandlers := make([]types.Handler, 0, len(config.Rules))
 	respHandlers := make([]types.Handler, 0, len(config.Rules))
 
-	for _, rule := range config.Rules {
+	for i, rule := range config.Rules {
 		newHandler, ok := handlerBuilder[rule.Type]
 		if !ok {
-			return nil, fmt.Errorf("%w: %s", types.ErrInvalidRuleType, rule.Name)
+			return nil, invalidRuleTypeError(i, rule)
 		}
 
 		handler, err := newHandler(rule)
@@ -79,6 +79,21 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 		reqHandlers:  reqHandlers,
 		respHandlers: respHandlers,
 	}, nil
+}
+
+// invalidRuleTypeError explains why a rule has no known type.
+// An empty Type usually means the rule fields sit under a "Rule:" key (issue #107).
+func invalidRuleTypeError(index int, rule types.Rule) error {
+	if rule.Type == "" {
+		return fmt.Errorf(
+			"%w: rule %d (%q) has no Type: "+
+				"put Name, Header, Type and the other fields directly in each item of Rules, not under a %q key",
+			types.ErrInvalidRuleType, index, rule.Name, "Rule:")
+	}
+
+	return fmt.Errorf("%w: rule %d (%q) has Type %q: use one of %s, %s, %s, %s, %s",
+		types.ErrInvalidRuleType, index, rule.Name, rule.Type,
+		types.Delete, types.Join, types.Rename, types.RewriteValueRule, types.Set)
 }
 
 // ServeHTTP iterates over every header to match the ones specified in the config and

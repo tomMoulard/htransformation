@@ -28,8 +28,8 @@ experimental:
 The middleware has one option, `Rules`: a list of rules.
 Each item of the list is one rule, with the fields that this document
 describes below.
-Do not wrap the fields of a rule in a `Rule:` key, because Traefik then reads
-an empty rule.
+Do not wrap the fields of a rule in a `Rule:` key, because the plugin then
+reads an empty rule and fails with `invalid rule type`.
 
 With the file provider (dynamic configuration):
 
@@ -79,6 +79,9 @@ spec:
           Value: 'no-cache'
           Type: 'Set'
 ```
+
+The key under `plugin` (here `htransformation`) is the plugin name that you
+declare in the Traefik static configuration.
 
 The file [`rules-htransformation.yaml`](rules-htransformation.yaml) contains a
 longer example.
