@@ -547,7 +547,8 @@ func TestEmptyRuleError(t *testing.T) {
 
 	assert.Equal(t, true, errors.Is(err, types.ErrInvalidRuleType))
 	assert.Equal(t,
-		`invalid rule type: rule 1 ("") has no Type: put Name, Header, Type and the other fields directly in each item of Rules, not under a "Rule:" key`,
+		`invalid rule type: rule 1 ("") has no Type: `+
+			`put Name, Header, Type and the other fields directly in each item of Rules, not under a "Rule:" key`,
 		err.Error())
 }
 

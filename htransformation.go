@@ -86,7 +86,8 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 func invalidRuleTypeError(index int, rule types.Rule) error {
 	if rule.Type == "" {
 		return fmt.Errorf(
-			"%w: rule %d (%q) has no Type: put Name, Header, Type and the other fields directly in each item of Rules, not under a %q key",
+			"%w: rule %d (%q) has no Type: "+
+				"put Name, Header, Type and the other fields directly in each item of Rules, not under a %q key",
 			types.ErrInvalidRuleType, index, rule.Name, "Rule:")
 	}
 
