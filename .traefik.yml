@@ -7,22 +7,18 @@ summary: 'Transform some headers with some other ones, see https://github.com/tr
 
 testData:
   Rules:
-    - Rule:
-      Name: 'Header renaming'
+    - Name: 'Header renaming'
       Header: 'X-Traefik-*'
       Value: 'X-custom'
       Type: 'Rename'
-    - Rule:
-      Name: 'Header addition'
+    - Name: 'Header addition'
       Header: 'NewHeader'
       Value: 'True'
       Type: 'Set'
-    - Rule:
-      Name: 'Header deletion'
+    - Name: 'Header deletion'
       Header: 'Cache-Control'
       Type: 'Del'
-    - Rule:
-      Name: 'Header joining'
+    - Name: 'Header joining'
       Header: 'Accept-Language'
       Sep: ', '
       Values:
