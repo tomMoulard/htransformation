@@ -33,6 +33,12 @@ func (r *Rename) Validate() error {
 }
 
 func (r *Rename) Handle(rw http.ResponseWriter, req *http.Request) {
+	if r.rule.SetOnResponse {
+		r.handleResponse(rw.Header())
+
+		return
+	}
+
 	originalHost := req.Header.Get("Host") // Eventually X-Forwarded-Host
 	req.Header.Set("Host", req.Host)
 
@@ -41,20 +47,31 @@ func (r *Rename) Handle(rw http.ResponseWriter, req *http.Request) {
 			continue
 		}
 
-		if r.rule.SetOnResponse {
-			rw.Header().Del(headerName)
-		} else {
-			header.Delete(req, headerName)
-		}
+		header.Delete(req, headerName)
 
 		for _, val := range headerValues {
-			if r.rule.SetOnResponse {
-				rw.Header().Set(r.rule.Value, val)
-			} else {
-				header.Set(req, r.rule.Value, val)
-			}
+			header.Set(req, r.rule.Value, val)
 		}
 	}
 
 	req.Header.Set("Host", originalHost)
+}
+
+// handleResponse renames the response headers that match the rule.
+func (r *Rename) handleResponse(headers http.Header) {
+	matches := make(map[string][]string)
+
+	for headerName, headerValues := range headers {
+		if r.rule.Regexp.MatchString(headerName) {
+			matches[headerName] = headerValues
+		}
+	}
+
+	for headerName, headerValues := range matches {
+		headers.Del(headerName)
+
+		for _, val := range headerValues {
+			headers.Set(r.rule.Value, val)
+		}
+	}
 }
