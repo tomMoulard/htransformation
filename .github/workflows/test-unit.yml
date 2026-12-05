@@ -1,14 +1,11 @@
 name: Test Unit
 
 on:
-  # A run on main saves the Go cache. A pull request can only restore a cache
-  # from its own ref or from the default branch.
+  # Run on a push to any branch. The run on main saves the Go cache, and a
+  # branch can restore a cache from its own ref or from the default branch.
   push:
     branches:
-      - main
-  pull_request:
-    branches:
-      - '*'
+      - '**'
 
 env:
   GO_VERSION: "1.27"
