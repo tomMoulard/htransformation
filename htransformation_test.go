@@ -326,7 +326,7 @@ func TestSetOnResponseUpstreamHeaders(t *testing.T) {
 			t.Cleanup(front.Close)
 
 			client := &http.Client{
-				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+				CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 			}
 
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, front.URL, nil)
