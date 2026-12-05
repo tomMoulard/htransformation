@@ -24,11 +24,16 @@ func (s *Set) Validate() error {
 }
 
 func (s *Set) Handle(rw http.ResponseWriter, req *http.Request) {
+	value, found := header.ResolveValue(req, s.rule.Value, s.rule.HeaderPrefix)
+	if !found {
+		return
+	}
+
 	if s.rule.SetOnResponse {
-		rw.Header().Set(s.rule.Header, s.rule.Value)
+		rw.Header().Set(s.rule.Header, value)
 
 		return
 	}
 
-	header.Set(req, s.rule.Header, s.rule.Value)
+	header.Set(req, s.rule.Header, value)
 }

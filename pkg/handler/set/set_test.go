@@ -15,12 +15,13 @@ func TestSetHandler(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name           string
-		rule           types.Rule
-		requestHeaders map[string]string
-		wantOnRequest  map[string]string
-		wantOnResponse map[string]string
-		expectedHost   string
+		name                string
+		rule                types.Rule
+		requestHeaders      map[string]string
+		wantOnRequest       map[string]string
+		wantOnResponse      map[string]string
+		wantAbsentOnRequest []string
+		expectedHost        string
 	}{
 		{
 			name: "Set one simple",
@@ -79,6 +80,35 @@ func TestSetHandler(t *testing.T) {
 			},
 			expectedHost: "example.org",
 		},
+		{
+			name: "Set X-Real-Ip from X-Forwarded-For (issue 54)",
+			rule: types.Rule{
+				Header:       "X-Real-Ip",
+				HeaderPrefix: "^",
+				Value:        "^X-Forwarded-For",
+			},
+			requestHeaders: map[string]string{
+				"X-Forwarded-For": "62.123.23.32:63417, 172.22.0.4",
+			},
+			wantOnRequest: map[string]string{
+				"X-Forwarded-For": "62.123.23.32:63417, 172.22.0.4",
+				"X-Real-Ip":       "62.123.23.32:63417, 172.22.0.4",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Set from a missing header does nothing",
+			rule: types.Rule{
+				Header:       "X-Real-Ip",
+				HeaderPrefix: "^",
+				Value:        "^X-Forwarded-For",
+			},
+			wantOnRequest: map[string]string{
+				"X-Real-Ip": "",
+			},
+			wantAbsentOnRequest: []string{"X-Real-Ip"},
+			expectedHost:        "example.com",
+		},
 	}
 
 	for _, test := range tests {
@@ -100,6 +130,11 @@ func TestSetHandler(t *testing.T) {
 
 			for hName, hVal := range test.wantOnRequest {
 				assert.Equal(t, hVal, req.Header.Get(hName))
+			}
+
+			for _, hName := range test.wantAbsentOnRequest {
+				_, ok := req.Header[http.CanonicalHeaderKey(hName)]
+				assert.Equal(t, false, ok)
 			}
 
 			for hName, hVal := range test.wantOnResponse {
