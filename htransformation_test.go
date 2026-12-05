@@ -407,7 +407,7 @@ func TestSetRealIPFromForwardedFor(t *testing.T) {
 
 			_, ok := gotReq.Header["X-Real-Ip"]
 			assert.Equal(t, test.wantRealIPSet, ok)
-			assert.Equal(t, test.wantRealIP, gotReq.Header.Get("X-Real-Ip"))
+			assert.Equal(t, test.wantRealIP, gotReq.Header.Get("X-Real-IP"))
 
 			if len(test.forwardedFor) > 0 {
 				assert.Equal(t, test.forwardedFor[0], gotReq.Header.Get("X-Forwarded-For"))
