@@ -1,6 +1,7 @@
 package rewrite_test
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 
@@ -138,6 +139,20 @@ func TestRewriteHandler(t *testing.T) {
 			},
 			expectedHost: "example.com",
 		},
+		{
+			name: "empty ValueReplace removes the match",
+			rule: types.Rule{
+				Header: "Set-Cookie",
+				Value:  "; ?Secure",
+			},
+			requestHeaders: map[string]string{
+				"Set-Cookie": "id=1; Path=/; Secure; HttpOnly",
+			},
+			expectedHeaders: map[string]string{
+				"Set-Cookie": "id=1; Path=/; HttpOnly",
+			},
+			expectedHost: "example.com",
+		},
 	}
 
 	for _, test := range tests {
@@ -185,11 +200,21 @@ func TestValidation(t *testing.T) {
 			wantValidateErr: true,
 		},
 		{
-			name: "missing ValueReplace value",
+			name: "missing Value",
 			rule: types.Rule{
-				Type: types.RewriteValueRule,
+				Header:       "not-empty",
+				ValueReplace: "not-empty",
+				Type:         types.RewriteValueRule,
 			},
 			wantValidateErr: true,
+		},
+		{
+			name: "empty ValueReplace is valid",
+			rule: types.Rule{
+				Header: "not-empty",
+				Value:  "not-empty",
+				Type:   types.RewriteValueRule,
+			},
 		},
 		{
 			name: "invalid Header regexp",
@@ -238,6 +263,7 @@ func TestValidation(t *testing.T) {
 
 			if test.wantValidateErr {
 				assert.Error(t, err)
+				assert.Equal(t, true, errors.Is(err, types.ErrMissingRequiredFields))
 			} else {
 				assert.NoError(t, err)
 			}
