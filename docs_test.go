@@ -41,7 +41,9 @@ func TestDocumentedConfigurations(t *testing.T) {
 
 	for name, content := range sources {
 		var doc any
-		if err := yaml.Unmarshal(content, &doc); err != nil {
+
+		err := yaml.Unmarshal(content, &doc)
+		if err != nil {
 			t.Fatalf("%s is not valid YAML: %v\n%s", name, err, content)
 		}
 
@@ -59,7 +61,9 @@ func TestDocumentedConfigurations(t *testing.T) {
 				dec.KnownFields(true)
 
 				cfg := plug.CreateConfig()
-				if err := dec.Decode(&cfg.Rules); err != nil {
+
+				err = dec.Decode(&cfg.Rules)
+				if err != nil {
 					t.Fatalf("cannot decode rules: %v\n%s", err, raw)
 				}
 
@@ -69,7 +73,8 @@ func TestDocumentedConfigurations(t *testing.T) {
 					}
 				}
 
-				if _, err := plug.New(t.Context(), http.NotFoundHandler(), cfg, "docs"); err != nil {
+				_, err = plug.New(t.Context(), http.NotFoundHandler(), cfg, "docs")
+				if err != nil {
 					t.Fatalf("cannot build the middleware: %v\n%s", err, raw)
 				}
 			})
