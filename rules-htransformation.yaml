@@ -6,61 +6,51 @@ http:
       plugin:
         htransformation:
           Rules:
-            - Rule:
-              Name: 'Header transformation'
+            - Name: 'Header transformation'
               Header: 'X-Traefik-*'
               Value: 'X-custom'
               Type: 'Rename'
-            - Rule:
-              Name: 'Header addition'
+            - Name: 'Header addition'
               Header: 'X-Custom'
               Value: 'True'
               Type: 'Set'
-            - Rule:
-              Name: 'Header addition'
+            - Name: 'Header addition'
               Header: 'X-Custom-2'
               Value: 'True'
               Type: 'Set'
-            - Rule:
-              Name: 'Header deletion'
+            - Name: 'Header deletion'
               Header: 'X-forward'
               Type: 'Del'
-            - Rule:
-              Name: 'Header join'
+            - Name: 'Header join'
               Header: 'X-Custom-2'
               Sep: ','
               Values:
                 - 'False'
                 - 'Idk'
               Type: 'Join'
-            - Rule:
-              Name: 'Header join'
+            - Name: 'Header join'
               Header: 'Cache-Control'
               Sep: ','
               Values:
                 - 'Foo'
                 - 'Bar'
               Type: 'Join'
-            - Rule:
-              Name: 'Header transformation to another header value'
+            - Name: 'Header transformation to another header value'
               Header: 'X-Traefik-*'
               Value: '^X-custom'
               HeaderPrefix: "^"
               Type: 'Rename'
-            - Rule:
-              Name: 'Header addition'
+            - Name: 'Header addition'
               Header: 'X-Custom'
               Value: '^X-Source'
               HeaderPrefix: "^"
               Type: 'Set'
-            - Rule:
-              Name: 'Header addition'
+            - Name: 'Header addition'
               Header: 'X-Custom-2'
               Value: '^X-Source'
               HeaderPrefix: "^"
               Type: 'Set'
-            - Rule:
-              Name: 'Header join'
+            - Name: 'Header join'
               Header: 'X-Custom-2'
               Sep: ','
               HeaderPrefix: "^"
@@ -68,8 +58,7 @@ http:
                 - '^X-Source-1'
                 - 'Foo'
               Type: 'Join'
-            - Rule:
-              Name: 'Header join'
+            - Name: 'Header join'
               Header: 'X-Forwarded-For'
               Sep: ','
               HeaderPrefix: "^"
