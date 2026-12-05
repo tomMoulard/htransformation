@@ -3,6 +3,8 @@ package htransformation_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"testing"
 
 	plug "github.com/tomMoulard/htransformation"
@@ -258,6 +260,83 @@ func TestSetOnResponse(t *testing.T) {
 			assert.Equal(t, http.StatusOK, statusCode)
 
 			assert.Equal(t, test.expectedNewValue, resp.Header.Get(test.rule.Header))
+		})
+	}
+}
+
+// TestSetOnResponseUpstreamHeaders covers issue #51: the response rules must
+// see the headers that the upstream response brings, not only the ones that
+// exist before the next handler runs.
+func TestSetOnResponseUpstreamHeaders(t *testing.T) {
+	t.Parallel()
+
+	rule := types.Rule{
+		Name:          "rewrite location",
+		Header:        "Location",
+		Value:         `^http://backend\.internal(.*)$`,
+		ValueReplace:  "https://public.example$1",
+		Type:          types.RewriteValueRule,
+		SetOnResponse: true,
+	}
+
+	testCases := []struct {
+		name string
+		next func(t *testing.T) http.Handler
+	}{
+		{
+			name: "reverse proxy forwards an upstream redirect",
+			next: func(t *testing.T) http.Handler {
+				t.Helper()
+
+				upstream := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+					rw.Header().Set("Location", "http://backend.internal/login")
+					rw.WriteHeader(http.StatusFound)
+				}))
+				t.Cleanup(upstream.Close)
+
+				upstreamURL, err := url.Parse(upstream.URL)
+				require.NoError(t, err)
+
+				return httputil.NewSingleHostReverseProxy(upstreamURL)
+			},
+		},
+		{
+			name: "next handler sets the header and never writes",
+			next: func(t *testing.T) http.Handler {
+				t.Helper()
+
+				return http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+					rw.Header().Set("Location", "http://backend.internal/login")
+				})
+			},
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := plug.CreateConfig()
+			cfg.Rules = []types.Rule{rule}
+
+			handler, err := plug.New(t.Context(), test.next(t), cfg, "demo-plugin")
+			require.NoError(t, err)
+
+			front := httptest.NewServer(handler)
+			t.Cleanup(front.Close)
+
+			client := &http.Client{
+				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			}
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, front.URL, nil)
+			require.NoError(t, err)
+
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+			require.NoError(t, resp.Body.Close())
+
+			assert.Equal(t, "https://public.example/login", resp.Header.Get("Location"))
 		})
 	}
 }
