@@ -2,19 +2,23 @@
 
 export GO111MODULE=on
 
+# Dev tools live in their own module: the Traefik plugin catalog refuses a
+# plugin whose go.mod depends on github.com/traefik/yaegi (see #96).
+TOOL := go tool -modfile=tools/go.mod
+
 default: spell lint build test
 
 ci: tidy generate default vulncheck
 
 lint:
-	go tool goreleaser check
-	go tool golangci-lint run
+	$(TOOL) goreleaser check
+	$(TOOL) golangci-lint run
 
 test:
 	go test -race -cover ./...
 
 yaegi_test:
-	go tool yaegi test .
+	$(TOOL) yaegi test .
 
 vendor:
 	go mod vendor
@@ -27,13 +31,14 @@ generate:
 
 tidy:
 	go mod tidy
+	cd tools && go mod tidy
 
 spell:
-	go tool misspell -error -locale=US -w **.md
+	$(TOOL) misspell -error -locale=US -w **.md
 
 vulncheck:
-	go tool govulncheck ./...
+	$(TOOL) govulncheck ./...
 
 build:
-	go tool goreleaser build --clean --single-target --snapshot
+	$(TOOL) goreleaser build --clean --single-target --snapshot
 
