@@ -109,6 +109,88 @@ func TestSetHandler(t *testing.T) {
 			wantAbsentOnRequest: []string{"X-Real-Ip"},
 			expectedHost:        "example.com",
 		},
+		{
+			name: "Set from another header on response",
+			rule: types.Rule{
+				Header:        "X-Country",
+				HeaderPrefix:  "^",
+				Value:         "^Cf-Ipcountry",
+				SetOnResponse: true,
+			},
+			requestHeaders: map[string]string{
+				"Cf-Ipcountry": "FR",
+			},
+			wantOnResponse: map[string]string{
+				"X-Country": "FR",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Set from the Host header",
+			rule: types.Rule{
+				Header:       "X-Original-Host",
+				HeaderPrefix: "^",
+				Value:        "^Host",
+			},
+			wantOnRequest: map[string]string{
+				"X-Original-Host": "example.com",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Set value without the HeaderPrefix is literal",
+			rule: types.Rule{
+				Header:       "X-Test",
+				HeaderPrefix: "^",
+				Value:        "Cf-Connecting-Ip",
+			},
+			requestHeaders: map[string]string{
+				"Cf-Connecting-Ip": "176.231.166.59",
+			},
+			wantOnRequest: map[string]string{
+				"X-Test": "Cf-Connecting-Ip",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Set value equal to the HeaderPrefix is literal",
+			rule: types.Rule{
+				Header:       "X-Test",
+				HeaderPrefix: "^",
+				Value:        "^",
+			},
+			wantOnRequest: map[string]string{
+				"X-Test": "^",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Set from a missing header keeps the old value",
+			rule: types.Rule{
+				Header:       "X-Test",
+				HeaderPrefix: "^",
+				Value:        "^X-Missing",
+			},
+			requestHeaders: map[string]string{
+				"X-Test": "Old",
+			},
+			wantOnRequest: map[string]string{
+				"X-Test": "Old",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Set Host from another header",
+			rule: types.Rule{
+				Header:       "Host",
+				HeaderPrefix: "^",
+				Value:        "^X-Forwarded-Host",
+			},
+			requestHeaders: map[string]string{
+				"X-Forwarded-Host": "example.org",
+			},
+			expectedHost: "example.org",
+		},
 	}
 
 	for _, test := range tests {
