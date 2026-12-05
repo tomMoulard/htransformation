@@ -108,6 +108,39 @@ A rule Set need 2 arguments
 Cache-Control: Foo
 ```
 
+To copy the value of another header, set `HeaderPrefix` and start `Value` with that prefix.
+`Value: '^Host'` copies the request host.
+If the source header is not on the request, the rule does nothing.
+
+```yaml
+# Example: copy X-Forwarded-For into X-Real-Ip
+- Rule:
+      Name: 'Set X-Real-Ip'
+      Header: 'X-Real-Ip'
+      HeaderPrefix: '^'
+      Value: '^X-Forwarded-For'
+      Type: 'Set'
+```
+
+To keep only the first IP address, add a `RewriteValueRule` after the `Set` rule:
+
+```yaml
+- Rule:
+      Name: 'Keep the first IP in X-Real-Ip'
+      Header: 'X-Real-Ip'
+      Value: '^\s*([^,:\s]+).*$'
+      ValueReplace: '$1'
+      Type: 'RewriteValueRule'
+```
+
+```yaml
+# Old header:
+X-Forwarded-For: 62.123.23.32:63417, 172.22.0.4
+# New headers:
+X-Forwarded-For: 62.123.23.32:63417, 172.22.0.4
+X-Real-Ip: 62.123.23.32
+```
+
 ### Delete
 
 A rule Delete need one arguments

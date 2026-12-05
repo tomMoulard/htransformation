@@ -373,3 +373,78 @@ func TestSetOnResponseUpstreamHeaders(t *testing.T) {
 		})
 	}
 }
+
+// TestSetRealIPFromForwardedFor runs the two README rules for issue 54 in order.
+func TestSetRealIPFromForwardedFor(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		forwardedFor  []string
+		wantRealIP    string
+		wantRealIPSet bool
+	}{
+		{
+			name:          "ip and port first",
+			forwardedFor:  []string{"62.123.23.32:63417, 172.22.0.4"},
+			wantRealIP:    "62.123.23.32",
+			wantRealIPSet: true,
+		},
+		{
+			name:          "ip only",
+			forwardedFor:  []string{"62.123.23.32, 172.22.0.4"},
+			wantRealIP:    "62.123.23.32",
+			wantRealIPSet: true,
+		},
+		{name: "single ip", forwardedFor: []string{"62.123.23.32"}, wantRealIP: "62.123.23.32", wantRealIPSet: true},
+		{name: "no header", wantRealIPSet: false},
+	}
+
+	cfg := plug.CreateConfig()
+	cfg.Rules = []types.Rule{
+		{
+			Name:         "Set X-Real-Ip",
+			Header:       "X-Real-Ip",
+			HeaderPrefix: "^",
+			Value:        "^X-Forwarded-For",
+			Type:         types.Set,
+		},
+		{
+			Name:         "Keep the first IP in X-Real-Ip",
+			Header:       "X-Real-Ip",
+			Value:        `^\s*([^,:\s]+).*$`,
+			ValueReplace: "$1",
+			Type:         types.RewriteValueRule,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var gotReq *http.Request
+
+			next := http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) { gotReq = req })
+
+			handler, err := plug.New(t.Context(), next, cfg, "issue-54")
+			require.NoError(t, err)
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost/", nil)
+			require.NoError(t, err)
+
+			for _, v := range test.forwardedFor {
+				req.Header.Add("X-Forwarded-For", v)
+			}
+
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+
+			_, ok := gotReq.Header["X-Real-Ip"]
+			assert.Equal(t, test.wantRealIPSet, ok)
+			assert.Equal(t, test.wantRealIP, gotReq.Header.Get("X-Real-IP"))
+
+			if len(test.forwardedFor) > 0 {
+				assert.Equal(t, test.forwardedFor[0], gotReq.Header.Get("X-Forwarded-For"))
+			}
+		})
+	}
+}
