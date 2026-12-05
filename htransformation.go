@@ -92,6 +92,10 @@ func (u *HeadersTransformation) ServeHTTP(responseWriter http.ResponseWriter, re
 	})
 
 	u.next.ServeHTTP(wrappedResponseWriter, request)
+
+	// The next handler can return without a call to Write or WriteHeader.
+	// net/http then sends the header itself, so the response rules must run now.
+	wrappedResponseWriter.handleResponseHeader()
 }
 
 type wrappedResponseWriter struct {
@@ -100,7 +104,7 @@ type wrappedResponseWriter struct {
 	headerSent bool
 }
 
-func newWrappedResponseWriter(rw http.ResponseWriter, handler func(http.ResponseWriter)) http.ResponseWriter {
+func newWrappedResponseWriter(rw http.ResponseWriter, handler func(http.ResponseWriter)) *wrappedResponseWriter {
 	return &wrappedResponseWriter{
 		rw:         rw,
 		handler:    handler,

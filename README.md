@@ -26,6 +26,24 @@ If `SetOnResponse` is set to `true`, the header will be changed on the response.
 Otherwise, it will be changed on the request.
 Its default value is `false`.
 
+### Middleware order and response headers
+
+Traefik runs the middlewares of a router in the order of the list.
+The first middleware gets the request first, and it gets the response last.
+Thus, the first middleware in the list has the final say on the response headers.
+
+If another middleware adds a response header, put this plugin before it in the list.
+For example, to remove `X-Frame-Options` that a `headers` middleware adds:
+
+```yaml
+http:
+  routers:
+    my-router:
+      middlewares:
+        - htransformation # changes the response last
+        - security-headers # adds X-Frame-Options
+```
+
 ### Rename
 
 A Rule Rename needs two arguments.
