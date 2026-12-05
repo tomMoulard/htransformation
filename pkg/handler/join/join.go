@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/tomMoulard/htransformation/pkg/types"
-	"github.com/tomMoulard/htransformation/pkg/utils/header"
 )
 
 type Join struct {
@@ -25,6 +24,12 @@ func (j *Join) Validate() error {
 }
 
 func (j *Join) Handle(rw http.ResponseWriter, req *http.Request) {
+	if j.rule.SetOnResponse {
+		j.handleResponse(rw.Header())
+
+		return
+	}
+
 	var val []string
 	if strings.EqualFold(j.rule.Header, "Host") {
 		val = []string{req.Host}
@@ -37,28 +42,65 @@ func (j *Join) Handle(rw http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	var builder strings.Builder
+	newHeaderVal := j.join(val[0], func(name string) string {
+		if strings.EqualFold(name, "Host") {
+			return req.Host
+		}
 
-	builder.WriteString(val[0])
-
-	for _, value := range j.rule.Values {
-		resolved, _ := header.ResolveValue(req, value, j.rule.HeaderPrefix)
-
-		builder.WriteString(j.rule.Sep)
-		builder.WriteString(resolved)
-	}
-
-	newHeaderVal := builder.String()
-
-	if j.rule.SetOnResponse {
-		rw.Header().Set(j.rule.Name, newHeaderVal)
-
-		return
-	}
+		return req.Header.Get(name)
+	})
 
 	if strings.EqualFold(j.rule.Header, "Host") {
 		req.Host = newHeaderVal
 	} else {
 		req.Header.Set(j.rule.Header, newHeaderVal)
 	}
+}
+
+// handleResponse joins the values into the response header named by the rule.
+// The header prefix values are read from the response headers.
+func (j *Join) handleResponse(headers http.Header) {
+	val := headers.Values(j.rule.Header)
+	if len(val) == 0 {
+		return
+	}
+
+	headers.Set(j.rule.Header, j.join(val[0], headers.Get))
+}
+
+// join appends every rule value to first, separated by the rule separator.
+// lookup reads the header that a prefixed rule value refers to.
+func (j *Join) join(first string, lookup func(string) string) string {
+	var builder strings.Builder
+
+	builder.WriteString(first)
+
+	for _, value := range j.rule.Values {
+		builder.WriteString(j.rule.Sep)
+		builder.WriteString(getValue(value, j.rule.HeaderPrefix, lookup))
+	}
+
+	return builder.String()
+}
+
+// getValue checks if prefix exists, the given prefix is present,
+// and then proceeds to read the existing header (after stripping the prefix)
+// to return as value.
+func getValue(ruleValue, valueIsHeaderPrefix string, lookup func(string) string) string {
+	actualValue := ruleValue
+
+	if valueIsHeaderPrefix != "" && strings.HasPrefix(ruleValue, valueIsHeaderPrefix) {
+		header := strings.TrimPrefix(ruleValue, valueIsHeaderPrefix)
+		// If the resulting value after removing the prefix is empty,
+		// we return the actual value,
+		// which is the prefix itself.
+		// This is because doing a lookup("") would not fly well.
+		if header == "" {
+			return actualValue
+		}
+
+		actualValue = lookup(header)
+	}
+
+	return actualValue
 }
