@@ -1,6 +1,11 @@
 name: Test Unit
 
 on:
+  # A run on main saves the Go cache. A pull request can only restore a cache
+  # from its own ref or from the default branch.
+  push:
+    branches:
+      - main
   pull_request:
     branches:
       - '*'
@@ -20,6 +25,8 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
+          # The dev tools in tools/go.sum hold most of the module cache.
+          cache-dependency-path: '**/go.sum'
 
       - name: make
         run: |
