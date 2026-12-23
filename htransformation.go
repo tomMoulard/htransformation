@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/tomMoulard/htransformation/pkg/handler/casing"
+	"github.com/tomMoulard/htransformation/pkg/handler/copier"
 	"github.com/tomMoulard/htransformation/pkg/handler/deleter"
 	"github.com/tomMoulard/htransformation/pkg/handler/join"
 	"github.com/tomMoulard/htransformation/pkg/handler/rename"
@@ -39,21 +40,36 @@ func CreateConfig() *Config {
 // New instantiates and returns the required components used to handle an HTTP request.
 func New(_ context.Context, next http.Handler, config *Config, name string) (http.Handler, error) {
 	handlerBuilder := map[types.RuleType]func(types.Rule) (types.Handler, error){
-		types.Case:             casing.New,
-		types.Delete:           deleter.New,
-		types.Join:             join.New,
-		types.Rename:           rename.New,
-		types.RewriteValueRule: rewrite.New,
-		types.Set:              set.New,
+		types.Case:              casing.New,
+		types.Delete:            deleter.New,
+		types.Join:              join.New,
+		types.Rename:            rename.New,
+		types.ResponseToRequest: copier.New,
+		types.RewriteValueRule:  rewrite.New,
+		types.Set:               set.New,
 	}
 
 	reqHandlers := make([]types.Handler, 0, len(config.Rules))
 	respHandlers := make([]types.Handler, 0, len(config.Rules))
 
-	for i, rule := range config.Rules {
+	for index, rule := range config.Rules {
+		// ResponseToRequest works on both sides: it cleans the request, then copies from the response.
+		if rule.Type == types.ResponseToRequest {
+			rule.SetOnResponse = true
+
+			if !rule.KeepOnRequest {
+				cleaner, err := copier.NewCleaner(rule)
+				if err != nil {
+					return nil, fmt.Errorf("%w: %s", err, rule.Name)
+				}
+
+				reqHandlers = append(reqHandlers, cleaner)
+			}
+		}
+
 		newHandler, ok := handlerBuilder[rule.Type]
 		if !ok {
-			return nil, invalidRuleTypeError(i, rule)
+			return nil, invalidRuleTypeError(index, rule)
 		}
 
 		handler, err := newHandler(rule)
@@ -91,9 +107,9 @@ func invalidRuleTypeError(index int, rule types.Rule) error {
 			types.ErrInvalidRuleType, index, rule.Name, "Rule:")
 	}
 
-	return fmt.Errorf("%w: rule %d (%q) has Type %q: use one of %s, %s, %s, %s, %s",
+	return fmt.Errorf("%w: rule %d (%q) has Type %q: use one of %s, %s, %s, %s, %s, %s",
 		types.ErrInvalidRuleType, index, rule.Name, rule.Type,
-		types.Delete, types.Join, types.Rename, types.RewriteValueRule, types.Set)
+		types.Delete, types.Join, types.Rename, types.ResponseToRequest, types.RewriteValueRule, types.Set)
 }
 
 // ServeHTTP iterates over every header to match the ones specified in the config and

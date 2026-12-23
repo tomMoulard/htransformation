@@ -22,6 +22,8 @@ const (
 	RewriteValueRule RuleType = "RewriteValueRule"
 	// Case will change the case of the values of a header.
 	Case RuleType = "Case"
+	// ResponseToRequest will copy response headers to the request, for the access logs.
+	ResponseToRequest RuleType = "ResponseToRequest"
 )
 
 // Rule struct so that we get traefik config.
@@ -37,6 +39,10 @@ type Rule struct {
 	Values       []string       `yaml:"Values"`       // values to join
 	// if SetOnResponse is true, the header will be changed on the response. It will be on the request otherwise (default).
 	SetOnResponse bool `yaml:"SetOnResponse"`
+	// if DeleteOnResponse is true, ResponseToRequest also deletes the headers from the response.
+	DeleteOnResponse bool `yaml:"DeleteOnResponse"`
+	// if KeepOnRequest is true, ResponseToRequest does not delete the matching headers that the client sends.
+	KeepOnRequest bool `yaml:"KeepOnRequest"`
 }
 
 var ErrMissingRequiredFields = errors.New("missing required fields")

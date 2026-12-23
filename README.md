@@ -96,6 +96,7 @@ To choose a Rule you have to fill the `Type` field with one of the following:
 - 'Del'             : to Delete a header
 - 'Join'            : to Join values on a header
 - 'Rename'          : to rename a header
+- 'ResponseToRequest': to copy response headers to the request, for the access logs
 - 'RewriteValueRule': to rewrite header values
 - 'Set'             : to Set a header
 
@@ -337,6 +338,61 @@ X-Tenant: acme-corp
 
 The rule converts each character on its own, so `ß` stays `ß` in upper case.
 If the `Header` regex matches `Host`, the rule also converts the request host.
+
+#### ResponseToRequest
+
+A ResponseToRequest rule will copy the response headers identified by a matching regex to the request.
+The Traefik access logs can record request headers, so a service can add its own data to them.
+
+It needs 1 argument
+
+- `Header`, the header or regex identifying the response headers you want to copy
+
+It has 2 optional arguments
+
+- `DeleteOnResponse`: set it to `true` to also delete the headers from the response, so that the client does not get them. Its default value is `false`.
+- `KeepOnRequest`: set it to `true` to keep the matching headers that the client sends. Its default value is `false`.
+
+The rule ignores `SetOnResponse`.
+
+```yaml
+# Example ResponseToRequest
+- Name: 'Log the app headers'
+  Header: '^X-App-'
+  DeleteOnResponse: true
+  Type: 'ResponseToRequest'
+```
+
+```text
+# Old response headers:
+X-App-User: 42
+Content-Type: text/html
+
+# New response headers:
+Content-Type: text/html
+
+# New request headers, for the access logs:
+X-App-User: 42
+```
+
+Traefik drops the request headers from the access logs by default.
+Keep the ones you need in the static configuration:
+
+```yaml
+accessLog:
+  format: json
+  fields:
+    headers:
+      names:
+        X-App-User: keep
+```
+
+By default, the rule deletes the matching headers from the incoming request, even if the response has none.
+Otherwise, a client could send `X-App-User` and forge the value in the access logs.
+The service does not get these headers either, so use a regex that only matches your own headers: `^X-` also matches `X-Forwarded-For`.
+With `KeepOnRequest`, the service gets them, and a value from the client stays in the access logs if the response does not have the header.
+
+The regex is case-sensitive. Traefik writes header names in the canonical form, such as `X-App-User`.
 
 ### Middleware order and response headers
 
