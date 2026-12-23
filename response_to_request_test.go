@@ -47,11 +47,10 @@ func TestResponseToRequest(t *testing.T) {
 
 			cfg := plug.CreateConfig()
 			cfg.Rules = []types.Rule{{
-				Name:             "log",
-				Header:           "^X-App-",
-				Type:             types.ResponseToRequest,
-				DeleteOnResponse: true,
-				KeepOnRequest:    test.keepOnRequest,
+				Name:          "log",
+				Header:        "^X-App-",
+				Type:          types.ResponseToRequest,
+				KeepOnRequest: test.keepOnRequest,
 			}}
 
 			handler, err := plug.New(t.Context(), next, cfg, "response-to-request")

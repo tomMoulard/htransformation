@@ -15,18 +15,18 @@ func TestCopierHandler(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
-		name             string
-		deleteOnResponse bool
-		wantResponse     http.Header
+		name           string
+		keepOnResponse bool
+		wantResponse   http.Header
 	}{
 		{
-			name:         "copy",
-			wantResponse: http.Header{"X-App-User": {"1", "2"}, "Other": {"kept"}},
+			name:         "move by default",
+			wantResponse: http.Header{"Other": {"kept"}},
 		},
 		{
-			name:             "copy and delete",
-			deleteOnResponse: true,
-			wantResponse:     http.Header{"Other": {"kept"}},
+			name:           "keep on response",
+			keepOnResponse: true,
+			wantResponse:   http.Header{"X-App-User": {"1", "2"}, "Other": {"kept"}},
 		},
 	}
 
@@ -34,7 +34,7 @@ func TestCopierHandler(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, err := copier.New(types.Rule{Header: "^X-App-", DeleteOnResponse: test.deleteOnResponse})
+			handler, err := copier.New(types.Rule{Header: "^X-App-", KeepOnResponse: test.keepOnResponse})
 			require.NoError(t, err)
 			require.NoError(t, handler.Validate())
 

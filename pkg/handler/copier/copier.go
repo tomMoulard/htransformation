@@ -1,4 +1,5 @@
-// Package copier copies response headers to the request, so that they appear in the Traefik access logs.
+// Package copier moves response headers to the request.
+// The client does not get them, but they appear in the Traefik access logs.
 package copier
 
 import (
@@ -10,6 +11,7 @@ import (
 )
 
 // Copier copies every response header matching the rule Header regexp to the request.
+// It then deletes them from the response, unless the rule has KeepOnResponse.
 type Copier struct {
 	rule *types.Rule
 }
@@ -50,7 +52,7 @@ func (c *Copier) Handle(rw http.ResponseWriter, req *http.Request) {
 
 		req.Header[name] = append([]string(nil), values...)
 
-		if c.rule.DeleteOnResponse {
+		if !c.rule.KeepOnResponse {
 			delete(headers, name)
 		}
 	}

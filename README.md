@@ -96,7 +96,7 @@ To choose a Rule you have to fill the `Type` field with one of the following:
 - 'Del'             : to Delete a header
 - 'Join'            : to Join values on a header
 - 'Rename'          : to rename a header
-- 'ResponseToRequest': to copy response headers to the request, for the access logs
+- 'ResponseToRequest': to move response headers to the request, to hide them from the client but keep them in the access logs
 - 'RewriteValueRule': to rewrite header values
 - 'Set'             : to Set a header
 
@@ -341,25 +341,25 @@ If the `Header` regex matches `Host`, the rule also converts the request host.
 
 #### ResponseToRequest
 
-A ResponseToRequest rule will copy the response headers identified by a matching regex to the request.
-The Traefik access logs can record request headers, so a service can add its own data to them.
+A ResponseToRequest rule will move the response headers identified by a matching regex to the request.
+The client does not get these headers, but the Traefik access logs can still record them as request headers.
+Thus, a service can add internal data to the access logs without exposing it.
 
 It needs 1 argument
 
-- `Header`, the header or regex identifying the response headers you want to copy
+- `Header`, the header or regex identifying the response headers you want to move
 
 It has 2 optional arguments
 
-- `DeleteOnResponse`: set it to `true` to also delete the headers from the response, so that the client does not get them. Its default value is `false`.
+- `KeepOnResponse`: set it to `true` to also send the headers to the client. Its default value is `false`.
 - `KeepOnRequest`: set it to `true` to keep the matching headers that the client sends. Its default value is `false`.
 
 The rule ignores `SetOnResponse`.
 
 ```yaml
 # Example ResponseToRequest
-- Name: 'Log the app headers'
+- Name: 'Hide and log the app headers'
   Header: '^X-App-'
-  DeleteOnResponse: true
   Type: 'ResponseToRequest'
 ```
 
