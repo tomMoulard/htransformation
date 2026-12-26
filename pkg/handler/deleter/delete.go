@@ -1,6 +1,7 @@
 package deleter
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/tomMoulard/htransformation/pkg/types"
@@ -8,11 +9,17 @@ import (
 )
 
 type Deleter struct {
-	rule *types.Rule
+	rule    *types.Rule
+	matcher *header.Matcher
 }
 
 func New(rule types.Rule) (types.Handler, error) {
-	return &Deleter{rule: &rule}, nil
+	matcher, err := header.NewMatcher(rule)
+	if err != nil {
+		return nil, fmt.Errorf("header matcher: %w", err)
+	}
+
+	return &Deleter{rule: &rule, matcher: matcher}, nil
 }
 
 func (d *Deleter) Validate() error {
@@ -21,10 +28,19 @@ func (d *Deleter) Validate() error {
 
 func (d *Deleter) Handle(rw http.ResponseWriter, req *http.Request) {
 	if d.rule.SetOnResponse {
-		rw.Header().Del(d.rule.Header)
+		for _, name := range d.matcher.Names(rw.Header()) {
+			delete(rw.Header(), name)
+		}
 
 		return
 	}
 
-	header.Delete(req, d.rule.Header)
+	// net/http keeps the Host header out of req.Header.
+	if d.matcher.Match("Host") {
+		header.Delete(req, "Host")
+	}
+
+	for _, name := range d.matcher.Names(req.Header) {
+		delete(req.Header, name)
+	}
 }

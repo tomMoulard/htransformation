@@ -11,22 +11,38 @@ import (
 	"github.com/tomMoulard/htransformation/pkg/types"
 )
 
-func TestCopierHandler(t *testing.T) {
+func TestCopyHandler(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
-		name           string
-		keepOnResponse bool
-		wantResponse   http.Header
+		name         string
+		rule         types.Rule
+		wantRequest  http.Header
+		wantResponse http.Header
 	}{
 		{
-			name:         "move by default",
-			wantResponse: http.Header{"Other": {"kept"}},
+			name:         "response to request",
+			rule:         types.Rule{Header: "X-App-User"},
+			wantRequest:  http.Header{"X-App-User": {"1", "2"}, "X-Req": {"req"}},
+			wantResponse: http.Header{"X-App-User": {"1", "2"}, "X-App-Tenant": {"acme"}},
 		},
 		{
-			name:           "keep on response",
-			keepOnResponse: true,
-			wantResponse:   http.Header{"X-App-User": {"1", "2"}, "Other": {"kept"}},
+			name:         "response to request with a regexp",
+			rule:         types.Rule{Header: "^X-App-", HeaderMatch: types.MatchRegexp},
+			wantRequest:  http.Header{"X-App-User": {"1", "2"}, "X-App-Tenant": {"acme"}, "X-Req": {"req"}},
+			wantResponse: http.Header{"X-App-User": {"1", "2"}, "X-App-Tenant": {"acme"}},
+		},
+		{
+			name:         "request to response",
+			rule:         types.Rule{Header: "X-App-User", SetOnResponse: true},
+			wantRequest:  http.Header{"X-App-User": {"client"}, "X-Req": {"req"}},
+			wantResponse: http.Header{"X-App-User": {"client"}, "X-App-Tenant": {"acme"}},
+		},
+		{
+			name:         "missing header",
+			rule:         types.Rule{Header: "X-Req"},
+			wantRequest:  http.Header{"X-App-User": {"client"}, "X-Req": {"req"}},
+			wantResponse: http.Header{"X-App-User": {"1", "2"}, "X-App-Tenant": {"acme"}},
 		},
 	}
 
@@ -34,37 +50,23 @@ func TestCopierHandler(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, err := copier.New(types.Rule{Header: "^X-App-", KeepOnResponse: test.keepOnResponse})
+			handler, err := copier.New(test.rule)
 			require.NoError(t, err)
 			require.NoError(t, handler.Validate())
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-			req.Header = http.Header{"X-App-User": {"forged"}, "Foo": {"bar"}}
+			req.Header = http.Header{"X-App-User": {"client"}, "X-Req": {"req"}}
 
 			recorder := httptest.NewRecorder()
 			recorder.Header()["X-App-User"] = []string{"1", "2"}
-			recorder.Header().Set("Other", "kept")
+			recorder.Header()["X-App-Tenant"] = []string{"acme"}
 
 			handler.Handle(recorder, req)
 
-			assert.Equal(t, http.Header{"X-App-User": {"1", "2"}, "Foo": {"bar"}}, req.Header)
+			assert.Equal(t, test.wantRequest, req.Header)
 			assert.Equal(t, test.wantResponse, recorder.Header())
 		})
 	}
-}
-
-func TestCleanerHandler(t *testing.T) {
-	t.Parallel()
-
-	handler, err := copier.NewCleaner(types.Rule{Header: "^X-App-"})
-	require.NoError(t, err)
-
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-	req.Header = http.Header{"X-App-User": {"forged"}, "Foo": {"bar"}}
-
-	handler.Handle(httptest.NewRecorder(), req)
-
-	assert.Equal(t, http.Header{"Foo": {"bar"}}, req.Header)
 }
 
 func TestValidation(t *testing.T) {
@@ -74,9 +76,6 @@ func TestValidation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Error(t, handler.Validate())
 
-	_, err = copier.New(types.Rule{Header: "("})
-	assert.Error(t, err)
-
-	_, err = copier.NewCleaner(types.Rule{Header: "("})
+	_, err = copier.New(types.Rule{Header: "(", HeaderMatch: types.MatchRegexp})
 	assert.Error(t, err)
 }

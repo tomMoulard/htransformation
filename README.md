@@ -93,10 +93,10 @@ Each example below is one item of the `Rules` list.
 To choose a Rule you have to fill the `Type` field with one of the following:
 
 - 'Case'            : to change the case of header values
+- 'Copy'            : to copy a header from the response to the request, or the other way
 - 'Del'             : to Delete a header
 - 'Join'            : to Join values on a header
 - 'Rename'          : to rename a header
-- 'ResponseToRequest': to move response headers to the request, to hide them from the client but keep them in the access logs
 - 'RewriteValueRule': to rewrite header values
 - 'Set'             : to Set a header
 
@@ -107,6 +107,16 @@ response by using the `SetOnResponse` configuration.
 If `SetOnResponse` is set to `true`, the header will be changed on the response.
 Otherwise, it will be changed on the request.
 Its default value is `false`.
+
+`Copy` and `Del` rules can select headers with `HeaderMatch`:
+
+- `Exact` (default): `Header` is the name of one header. The case does not matter.
+- `Regexp`: `Header` is a regex, and the rule applies to every header with a matching name.
+  The regex is case-sensitive and not anchored: `Cookie` also matches `Set-Cookie`.
+  Header names are in the canonical form, such as `X-App-User`.
+
+The other rules do not support `HeaderMatch`.
+`Rename`, `RewriteValueRule` and `Case` always read `Header` as a regex, `Set` and `Join` as an exact name.
 
 #### Rename
 
@@ -212,6 +222,73 @@ A rule Delete need one arguments
   Type: 'Del'
 ```
 
+```yaml
+# Example Del with a regex
+- Name: 'Delete the app headers'
+  Header: '^X-App-'
+  HeaderMatch: 'Regexp'
+  Type: 'Del'
+```
+
+On the request, a regex that matches `Host` also deletes the request host.
+
+#### Copy
+
+A Copy rule copies headers from the response to the request.
+With `SetOnResponse: true`, it copies them from the request to the response.
+The copied values replace the ones of the header with the same name.
+If the source header does not exist, the rule does nothing.
+
+It needs 1 argument
+
+- `Header`, the header you want to copy
+
+A Copy rule always runs on the response, in the order of the list with the other response rules.
+
+For example, a service can add data to the Traefik access logs without sending it to the client:
+
+```yaml
+# Example Copy
+- Name: 'Delete the client values'
+  Header: '^X-App-'
+  HeaderMatch: 'Regexp'
+  Type: 'Del'
+- Name: 'Log the service values'
+  Header: '^X-App-'
+  HeaderMatch: 'Regexp'
+  Type: 'Copy'
+- Name: 'Hide the service values from the client'
+  Header: '^X-App-'
+  HeaderMatch: 'Regexp'
+  Type: 'Del'
+  SetOnResponse: true
+```
+
+```text
+# Response headers of the service:
+X-App-User: 42
+Content-Type: text/html
+
+# Response headers that the client gets:
+Content-Type: text/html
+
+# Request headers in the access logs:
+X-App-User: 42
+```
+
+Keep the first rule: without it, a client can send `X-App-User` and forge the logged value when the service does not return this header.
+
+Traefik drops the request headers from the access logs by default.
+Keep the ones you need in the static configuration:
+
+```yaml
+accessLog:
+  format: json
+  fields:
+    headers:
+      names:
+        X-App-User: keep
+```
 
 #### Join
 
@@ -338,61 +415,6 @@ X-Tenant: acme-corp
 
 The rule converts each character on its own, so `ß` stays `ß` in upper case.
 If the `Header` regex matches `Host`, the rule also converts the request host.
-
-#### ResponseToRequest
-
-A ResponseToRequest rule will move the response headers identified by a matching regex to the request.
-The client does not get these headers, but the Traefik access logs can still record them as request headers.
-Thus, a service can add internal data to the access logs without exposing it.
-
-It needs 1 argument
-
-- `Header`, the header or regex identifying the response headers you want to move
-
-It has 2 optional arguments
-
-- `KeepOnResponse`: set it to `true` to also send the headers to the client. Its default value is `false`.
-- `KeepOnRequest`: set it to `true` to keep the matching headers that the client sends. Its default value is `false`.
-
-The rule ignores `SetOnResponse`.
-
-```yaml
-# Example ResponseToRequest
-- Name: 'Hide and log the app headers'
-  Header: '^X-App-'
-  Type: 'ResponseToRequest'
-```
-
-```text
-# Old response headers:
-X-App-User: 42
-Content-Type: text/html
-
-# New response headers:
-Content-Type: text/html
-
-# New request headers, for the access logs:
-X-App-User: 42
-```
-
-Traefik drops the request headers from the access logs by default.
-Keep the ones you need in the static configuration:
-
-```yaml
-accessLog:
-  format: json
-  fields:
-    headers:
-      names:
-        X-App-User: keep
-```
-
-By default, the rule deletes the matching headers from the incoming request, even if the response has none.
-Otherwise, a client could send `X-App-User` and forge the value in the access logs.
-The service does not get these headers either, so use a regex that only matches your own headers: `^X-` also matches `X-Forwarded-For`.
-With `KeepOnRequest`, the service gets them, and a value from the client stays in the access logs if the response does not have the header.
-
-The regex is case-sensitive. Traefik writes header names in the canonical form, such as `X-App-User`.
 
 ### Middleware order and response headers
 

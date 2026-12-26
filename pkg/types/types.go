@@ -22,13 +22,24 @@ const (
 	RewriteValueRule RuleType = "RewriteValueRule"
 	// Case will change the case of the values of a header.
 	Case RuleType = "Case"
-	// ResponseToRequest will move response headers to the request: hidden from the client, but in the access logs.
-	ResponseToRequest RuleType = "ResponseToRequest"
+	// Copy will copy a header from the response to the request, or the other way with SetOnResponse.
+	Copy RuleType = "Copy"
+)
+
+// HeaderMatch defines how a rule reads its Header field.
+type HeaderMatch string
+
+const (
+	// MatchExact selects the header with this name. The case does not matter.
+	MatchExact HeaderMatch = "Exact"
+	// MatchRegexp selects every header whose name matches this regexp.
+	MatchRegexp HeaderMatch = "Regexp"
 )
 
 // Rule struct so that we get traefik config.
 type Rule struct {
 	Header       string         `yaml:"Header"`       // header value
+	HeaderMatch  HeaderMatch    `yaml:"HeaderMatch"`  // how to read Header, for copy and delete
 	HeaderPrefix string         `yaml:"HeaderPrefix"` // header prefix to find header
 	Name         string         `yaml:"Name"`         // rule name
 	Regexp       *regexp.Regexp `yaml:"-"`            // Used for rewrite, rename header matching
@@ -39,15 +50,13 @@ type Rule struct {
 	Values       []string       `yaml:"Values"`       // values to join
 	// if SetOnResponse is true, the header will be changed on the response. It will be on the request otherwise (default).
 	SetOnResponse bool `yaml:"SetOnResponse"`
-	// if KeepOnResponse is true, ResponseToRequest does not delete the headers from the response.
-	KeepOnResponse bool `yaml:"KeepOnResponse"`
-	// if KeepOnRequest is true, ResponseToRequest does not delete the matching headers that the client sends.
-	KeepOnRequest bool `yaml:"KeepOnRequest"`
 }
 
 var ErrMissingRequiredFields = errors.New("missing required fields")
 
 var ErrInvalidRuleType = errors.New("invalid rule type")
+
+var ErrInvalidHeaderMatch = errors.New("invalid header match")
 
 var ErrInvalidRegexp = errors.New("invalid regexp")
 
