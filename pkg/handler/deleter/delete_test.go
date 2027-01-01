@@ -55,6 +55,32 @@ func TestDeleteHandler(t *testing.T) {
 			},
 			expectedHost: "",
 		},
+		{
+			name: "Regexp",
+			rule: types.Rule{
+				Header:      "^X-App-",
+				HeaderMatch: types.MatchRegexp,
+			},
+			requestHeaders: map[string]string{
+				"Foo":          "Bar",
+				"X-App-User":   "42",
+				"X-App-Tenant": "acme",
+			},
+			expectedHeaders: map[string]string{
+				"Foo":          "Bar",
+				"X-App-User":   "",
+				"X-App-Tenant": "",
+			},
+			expectedHost: "example.com",
+		},
+		{
+			name: "Regexp that matches the host",
+			rule: types.Rule{
+				Header:      "^Host$",
+				HeaderMatch: types.MatchRegexp,
+			},
+			expectedHost: "",
+		},
 	}
 
 	for _, test := range tests {
@@ -117,6 +143,22 @@ func TestDeleteHandlerOnResponse(t *testing.T) {
 			},
 			want: map[string]string{
 				"Foo": "Bar",
+			},
+		},
+		{
+			name: "Regexp",
+			rule: types.Rule{
+				Header:        "^X-App-",
+				HeaderMatch:   types.MatchRegexp,
+				SetOnResponse: true,
+			},
+			requestHeaders: map[string]string{
+				"Foo":        "Bar",
+				"X-App-User": "42",
+			},
+			want: map[string]string{
+				"Foo":        "Bar",
+				"X-App-User": "",
 			},
 		},
 	}

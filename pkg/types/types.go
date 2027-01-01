@@ -22,11 +22,24 @@ const (
 	RewriteValueRule RuleType = "RewriteValueRule"
 	// Case will change the case of the values of a header.
 	Case RuleType = "Case"
+	// Copy will copy a header from the response to the request, or the other way with SetOnResponse.
+	Copy RuleType = "Copy"
+)
+
+// HeaderMatch defines how a rule reads its Header field.
+type HeaderMatch string
+
+const (
+	// MatchExact selects the header with this name. The case does not matter.
+	MatchExact HeaderMatch = "Exact"
+	// MatchRegexp selects every header whose name matches this regexp.
+	MatchRegexp HeaderMatch = "Regexp"
 )
 
 // Rule struct so that we get traefik config.
 type Rule struct {
 	Header       string         `yaml:"Header"`       // header value
+	HeaderMatch  HeaderMatch    `yaml:"HeaderMatch"`  // how to read Header, for copy and delete
 	HeaderPrefix string         `yaml:"HeaderPrefix"` // header prefix to find header
 	Name         string         `yaml:"Name"`         // rule name
 	Regexp       *regexp.Regexp `yaml:"-"`            // Used for rewrite, rename header matching
@@ -42,6 +55,8 @@ type Rule struct {
 var ErrMissingRequiredFields = errors.New("missing required fields")
 
 var ErrInvalidRuleType = errors.New("invalid rule type")
+
+var ErrInvalidHeaderMatch = errors.New("invalid header match")
 
 var ErrInvalidRegexp = errors.New("invalid regexp")
 

@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/tomMoulard/htransformation/pkg/handler/casing"
+	"github.com/tomMoulard/htransformation/pkg/handler/copier"
 	"github.com/tomMoulard/htransformation/pkg/handler/deleter"
 	"github.com/tomMoulard/htransformation/pkg/handler/join"
 	"github.com/tomMoulard/htransformation/pkg/handler/rename"
@@ -40,6 +41,7 @@ func CreateConfig() *Config {
 func New(_ context.Context, next http.Handler, config *Config, name string) (http.Handler, error) {
 	handlerBuilder := map[types.RuleType]func(types.Rule) (types.Handler, error){
 		types.Case:             casing.New,
+		types.Copy:             copier.New,
 		types.Delete:           deleter.New,
 		types.Join:             join.New,
 		types.Rename:           rename.New,
@@ -56,6 +58,12 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 			return nil, invalidRuleTypeError(i, rule)
 		}
 
+		// The other rules do not read HeaderMatch: refuse it instead of ignoring it.
+		if rule.HeaderMatch != "" && rule.Type != types.Copy && rule.Type != types.Delete {
+			return nil, fmt.Errorf("%w: a %s rule does not support HeaderMatch: %s",
+				types.ErrInvalidHeaderMatch, rule.Type, rule.Name)
+		}
+
 		handler, err := newHandler(rule)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s", err, rule.Name)
@@ -66,7 +74,8 @@ func New(_ context.Context, next http.Handler, config *Config, name string) (htt
 			return nil, fmt.Errorf("%w: %s", err, rule.Name)
 		}
 
-		if rule.SetOnResponse {
+		// A Copy rule needs the response headers, whatever the direction.
+		if rule.SetOnResponse || rule.Type == types.Copy {
 			respHandlers = append(respHandlers, handler)
 		} else {
 			reqHandlers = append(reqHandlers, handler)
@@ -91,9 +100,9 @@ func invalidRuleTypeError(index int, rule types.Rule) error {
 			types.ErrInvalidRuleType, index, rule.Name, "Rule:")
 	}
 
-	return fmt.Errorf("%w: rule %d (%q) has Type %q: use one of %s, %s, %s, %s, %s",
+	return fmt.Errorf("%w: rule %d (%q) has Type %q: use one of %s, %s, %s, %s, %s, %s",
 		types.ErrInvalidRuleType, index, rule.Name, rule.Type,
-		types.Delete, types.Join, types.Rename, types.RewriteValueRule, types.Set)
+		types.Copy, types.Delete, types.Join, types.Rename, types.RewriteValueRule, types.Set)
 }
 
 // ServeHTTP iterates over every header to match the ones specified in the config and
